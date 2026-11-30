@@ -18,8 +18,9 @@ import javax.swing.SwingUtilities;
 import javax.swing.event.PopupMenuEvent;
 import javax.swing.event.PopupMenuListener;
 
+import graphics.mesh.Arrow;
+import graphics.mesh.Cube;
 import graphics.mesh.Solid;
-import graphics.mesh.Triangle;
 import graphics.rasterizer.GraphicsLineRasterizer;
 import graphics.rasterizer.MeshRenderer;
 import graphics.rasterizer.WireframeMeshRenderer;
@@ -47,7 +48,9 @@ public class Controller {
         this.toolbar = toolbar;
 
         this.solids = new ArrayList<>();
-        this.solids.add(new Triangle());
+    // uncomment to display arrow    this.solids.add(new Arrow());
+        // render cube
+        this.solids.add(new Cube());
 
         this.viewport = new Viewport(canvas.getWidth(), canvas.getHeight());
         this.meshRenderer = new WireframeMeshRenderer(new GraphicsLineRasterizer(canvas.getRaster()));
