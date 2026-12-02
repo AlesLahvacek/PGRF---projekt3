@@ -16,7 +16,7 @@ public final class WireframeMeshRenderer implements MeshRenderer {
     public WireframeMeshRenderer(LineRasterizer lineRasterizer) {
         this.lineRasterizer = lineRasterizer;
     }
-
+;
     @Override
     public void render(Solid solid, Viewport viewport, int color) {
         IndexBuffer indexBuffer = solid.getIndexBuffer();
