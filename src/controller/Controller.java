@@ -20,6 +20,7 @@ import javax.swing.event.PopupMenuListener;
 
 import graphics.mesh.Cone;
 import graphics.mesh.Cube;
+import graphics.mesh.Curve;
 import graphics.mesh.Pyramid;
 import graphics.mesh.Torus;
 import graphics.mesh.Solid;
@@ -27,6 +28,7 @@ import graphics.rasterizer.GraphicsLineRasterizer;
 import graphics.rasterizer.MeshRenderer;
 import graphics.rasterizer.WireframeMeshRenderer;
 import graphics.viewport.Viewport;
+import transforms.Cubic;
 import transforms.Mat4;
 import transforms.Mat4RotX;
 import transforms.Mat4RotY;
@@ -79,6 +81,7 @@ public class Controller {
     private int lastMouseX;
     private int lastMouseY;
     private boolean draggingSelectedSolid;
+    private Solid coons;
 
     /* -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=- Constructors -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-= */
 
@@ -96,6 +99,18 @@ public class Controller {
 
         this.viewport = new Viewport(canvas.getWidth(), canvas.getHeight());
         this.meshRenderer = new WireframeMeshRenderer(new GraphicsLineRasterizer(canvas.getRaster()));
+
+        Point3D[] body = {
+            new Point3D(0.0, 0.0, 0.0),
+            new Point3D(0.0, -0.4, 0.7),
+            new Point3D(0.0, 0.4, 0.7),
+            new Point3D(0.0, 0.8, 0.0)
+        };
+
+        Cubic coon = new Cubic(Cubic.COONS, body);
+        Point3D point3d = coon.compute(0.5);
+
+        this.coons = Curve.coons();
     }
 
     /* -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=- Initialization -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-= */
@@ -370,6 +385,8 @@ public class Controller {
         if (selectedSolid != null && solids.contains(selectedSolid)) {
             meshRenderer.render(selectedSolid, viewport, SELECTED_COLOR);
         }
+
+       // Kubika(bude fungovat až se dodělá kamera): meshRenderer.renderTransformed(coons, camera, projection, Color.WHITE.getRGB());
 
         // TODO (cvičení 10): Rozšiřte scénu alespoň o tři různá tělesa z každé skupiny a respektujte jejich viditelnost.
         // TODO (cvičení 10): Aplikujte modelovací, pohledovou a projekční matici. Po perspektivním dělení převeďte vrcholy do NDC.
