@@ -28,7 +28,7 @@ import graphics.rasterizer.GraphicsLineRasterizer;
 import graphics.rasterizer.MeshRenderer;
 import graphics.rasterizer.WireframeMeshRenderer;
 import graphics.viewport.Viewport;
-import transforms.Cubic;
+import transforms.Camera;
 import transforms.Mat4;
 import transforms.Mat4RotX;
 import transforms.Mat4RotY;
@@ -69,6 +69,8 @@ public class Controller {
     private static final double ROTATE_STEP = Math.toRadians(10);
     private static final double SCALE_UP_FACTOR = 1.1;
     private static final double SCALE_DOWN_FACTOR = 1.0 / SCALE_UP_FACTOR;
+    private static final double NEAR_CLIP = 0.1;
+    private static final double FAR_CLIP = 100.0;
 
     private final Canvas canvas;
     private final Toolbar toolbar;
@@ -76,12 +78,13 @@ public class Controller {
     private final List<Solid> solids;
     private final Viewport viewport;
     private final MeshRenderer meshRenderer;
+    private final CameraController cameraController;
 
     private Solid selectedSolid;
     private int lastMouseX;
     private int lastMouseY;
     private boolean draggingSelectedSolid;
-    private Solid coons;
+    private final Solid coons;
 
     /* -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=- Constructors -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-= */
 
@@ -99,17 +102,7 @@ public class Controller {
 
         this.viewport = new Viewport(canvas.getWidth(), canvas.getHeight());
         this.meshRenderer = new WireframeMeshRenderer(new GraphicsLineRasterizer(canvas.getRaster()));
-
-        Point3D[] body = {
-            new Point3D(0.0, 0.0, 0.0),
-            new Point3D(0.0, -0.4, 0.7),
-            new Point3D(0.0, 0.4, 0.7),
-            new Point3D(0.0, 0.8, 0.0)
-        };
-
-        Cubic coon = new Cubic(Cubic.COONS, body);
-        Point3D point3d = coon.compute(0.5);
-
+        this.cameraController = new CameraController(canvas, this::render, NEAR_CLIP, FAR_CLIP);
         this.coons = Curve.coons();
     }
 
@@ -157,9 +150,10 @@ public class Controller {
     private void registerToolbarActions() {
         toolbar.getResetButton().addActionListener(_ -> resetScene());
         toolbar.getShapesButton().addActionListener(_ -> showShapesMenu());
-        toolbar.getCameraButton().addActionListener(e -> {
-            // TODO (cvičení 10): Přepínejte mezi perspektivní (Mat4PerspRH) a pravoúhlou (Mat4OrthoRH) projekcí.
-            // TODO (cvičení 10): Nastavte parametry projekce podle rozměrů canvasu a aktualizujte popisek tlačítka.
+        toolbar.getCameraButton().addActionListener(_ -> {
+            cameraController.toggleProjection();
+            updateCameraButtonText();
+            canvas.requestFocusInWindow();
             render();
         });
 
@@ -177,22 +171,23 @@ public class Controller {
         }
     }
 
+    private void updateCameraButtonText() {
+        toolbar.getCameraButton().setText(
+            cameraController.isPerspective() ? "Perspektivní projekce" : "Pravoúhlá projekce"
+        );
+    }
+
     private void registerInputListeners() {
         canvas.addKeyListener(new KeyAdapter() {
             @Override
             public void keyPressed(KeyEvent e) {
-                // TODO (cvičení 10): Implementujte pohyb kamery pomocí kláves W/S/A/D (vpřed, vzad, vlevo, vpravo).
-                // TODO (cvičení 10): Klávesami Q/E otáčejte kameru doleva a doprava změnou azimutu.
-                // TODO (cvičení 10): Klávesami SHIFT/CTRL pohybujte kamerou nahoru a dolů.
-                // BONUS (cvičení 10): Přidejte přepínání mezi globálními a lokálními transformacemi.
-                if (handleSelectedSolidKey(e)) {
+                boolean handled = cameraController.handleKeyPressed(e.getKeyCode());
+                if (!handled) {
+                    handled = handleSelectedSolidKey(e);
+                }
+                if (handled) {
                     render();
                 }
-            }
-
-            @Override
-            public void keyReleased(KeyEvent e) {
-                // TODO (cvičení 10): Ukončete pohyb kamery při uvolnění příslušné klávesy, pokud používáte průběžné ovládání.
             }
         });
 
@@ -202,27 +197,35 @@ public class Controller {
                 canvas.requestFocusInWindow();
                 lastMouseX = e.getX();
                 lastMouseY = e.getY();
-                selectedSolid = findSolidAt(e.getX(), e.getY());
-                draggingSelectedSolid = (selectedSolid != null);
+                if (SwingUtilities.isLeftMouseButton(e)) {
+                    selectedSolid = findSolidAt(e.getX(), e.getY());
+                    draggingSelectedSolid = (selectedSolid != null);
+                } else {
+                    draggingSelectedSolid = false;
+                }
+                if (!draggingSelectedSolid) {
+                    cameraController.mousePressed(e);
+                }
                 render();
             }
 
             @Override
             public void mouseReleased(MouseEvent e) {
                 draggingSelectedSolid = false;
+                cameraController.mouseReleased(e);
             }
 
             @Override
             public void mouseDragged(MouseEvent e) {
-                // TODO (cvičení 10): Vypočítejte změnu polohy myši a upravte azimut a zenit kamery.
-                // BONUS (cvičení 10): Umožněte transformaci aktivního tělesa tažením za gizmo.
                 if (draggingSelectedSolid && selectedSolid != null && canvas.getWidth() > 1 && canvas.getHeight() > 1) {
                     double dx = 2.0 * (e.getX() - lastMouseX) / (canvas.getWidth() - 1);
                     double dy = -2.0 * (e.getY() - lastMouseY) / (canvas.getHeight() - 1);
-                    translateSelected(dx, dy, 0.0);
+                    translateSelectedInCameraPlane(dx, dy);
                     lastMouseX = e.getX();
                     lastMouseY = e.getY();
                     render();
+                } else {
+                    cameraController.mouseDragged(e);
                 }
             }
         };
@@ -274,6 +277,14 @@ public class Controller {
         selectedSolid.setModel(selectedSolid.getModel().mul(new Mat4Transl(dx, dy, dz)));
     }
 
+    private void translateSelectedInCameraPlane(double dx, double dy) {
+        Mat4 view = cameraController.getCamera().getViewMatrix();
+        double wx = view.get(0, 0) * dx + view.get(0, 1) * dy;
+        double wy = view.get(1, 0) * dx + view.get(1, 1) * dy;
+        double wz = view.get(2, 0) * dx + view.get(2, 1) * dy;
+        translateSelected(wx, wy, wz);
+    }
+
     private void rotateSelected(Mat4 rotation) {
         applyAroundSelectedCenter(rotation);
     }
@@ -300,26 +311,36 @@ public class Controller {
         Solid bestBoxSolid = null;
         double bestBoxCenterDist = Double.POSITIVE_INFINITY;
 
+        Mat4 viewProj = cameraController.getCamera().getViewMatrix().mul(cameraController.getProjection());
+
         for (Solid solid : solids) {
             var vb = solid.getVertexBuffer();
             var ib = solid.getIndexBuffer();
-            Mat4 model = solid.getModel();
+            Mat4 mvp = solid.getModel().mul(viewProj);
 
-            Point2D[] screenPts = new Point2D[vb.size()];
-            double minX = Double.POSITIVE_INFINITY, maxX = Double.NEGATIVE_INFINITY;
-            double minY = Double.POSITIVE_INFINITY, maxY = Double.NEGATIVE_INFINITY;
+            Point3D[] clipPts = new Point3D[vb.size()];
             for (int i = 0; i < vb.size(); i++) {
-                Point2D pt = viewport.toWindow(vb.get(i).mul(model));
-                screenPts[i] = pt;
-                minX = Math.min(minX, pt.getX());
-                maxX = Math.max(maxX, pt.getX());
-                minY = Math.min(minY, pt.getY());
-                maxY = Math.max(maxY, pt.getY());
+                clipPts[i] = vb.get(i).mul(mvp);
             }
 
+            double minX = Double.POSITIVE_INFINITY, maxX = Double.NEGATIVE_INFINITY;
+            double minY = Double.POSITIVE_INFINITY, maxY = Double.NEGATIVE_INFINITY;
+            boolean hasVisibleEdge = false;
+
             for (int i = 0; i < ib.size(); i += 2) {
-                Point2D p1 = screenPts[ib.get(i)];
-                Point2D p2 = screenPts[ib.get(i + 1)];
+                Point3D[] clipped = WireframeMeshRenderer.clipEdge(clipPts[ib.get(i)], clipPts[ib.get(i + 1)]);
+                if (clipped == null) {
+                    continue;
+                }
+                Point2D p1 = viewport.toWindow(clipped[0]);
+                Point2D p2 = viewport.toWindow(clipped[1]);
+                hasVisibleEdge = true;
+
+                minX = Math.min(minX, Math.min(p1.getX(), p2.getX()));
+                maxX = Math.max(maxX, Math.max(p1.getX(), p2.getX()));
+                minY = Math.min(minY, Math.min(p1.getY(), p2.getY()));
+                maxY = Math.max(maxY, Math.max(p1.getY(), p2.getY()));
+
                 double dist = distanceToSegment(mouseX, mouseY, p1.getX(), p1.getY(), p2.getX(), p2.getY());
                 if (dist <= bestEdgeDist) {
                     bestEdgeDist = dist;
@@ -327,7 +348,7 @@ public class Controller {
                 }
             }
 
-            if (mouseX >= minX && mouseX <= maxX && mouseY >= minY && mouseY <= maxY) {
+            if (hasVisibleEdge && mouseX >= minX && mouseX <= maxX && mouseY >= minY && mouseY <= maxY) {
                 double cx = (minX + maxX) / 2.0;
                 double cy = (minY + maxY) / 2.0;
                 double centerDist = Math.hypot(mouseX - cx, mouseY - cy);
@@ -377,20 +398,21 @@ public class Controller {
 
     private void render() {
         canvas.clear();
+        Camera camera = cameraController.getCamera();
+        Mat4 projection = cameraController.getProjection();
+
         for (Solid solid : solids) {
             if (solid != selectedSolid) {
-                meshRenderer.render(solid, viewport, DEFAULT_COLOR);
+                meshRenderer.renderTransformed(solid, viewport, camera, projection, DEFAULT_COLOR);
             }
         }
         if (selectedSolid != null && solids.contains(selectedSolid)) {
-            meshRenderer.render(selectedSolid, viewport, SELECTED_COLOR);
+            meshRenderer.renderTransformed(selectedSolid, viewport, camera, projection, SELECTED_COLOR);
         }
 
-       // Kubika(bude fungovat až se dodělá kamera): meshRenderer.renderTransformed(coons, camera, projection, Color.WHITE.getRGB());
+        meshRenderer.renderTransformed(coons, viewport, camera, projection, Color.WHITE);
 
         // TODO (cvičení 10): Rozšiřte scénu alespoň o tři různá tělesa z každé skupiny a respektujte jejich viditelnost.
-        // TODO (cvičení 10): Aplikujte modelovací, pohledovou a projekční matici. Po perspektivním dělení převeďte vrcholy do NDC.
-        // TODO (cvičení 10): Implementujte přísné ořezávání hran v homogenních souřadnicích před perspektivním dělením.
         // TODO (cvičení 10): Podle stavu checkboxu vykreslete osy X (červená), Y (zelená) a Z (modrá).
 
         // TODO (cvičení 11): Vytvořte Fergusonovu, Bézierovu a Coonsovu kubiku pomocí třídy Cubic a čtyř řídicích bodů.
@@ -407,11 +429,12 @@ public class Controller {
         toolbar.getAxesCheckBox().setSelected(false);
 
         solids.forEach(Solid::resetModel);
+        coons.resetModel();
         selectedSolid = null;
         draggingSelectedSolid = false;
+        cameraController.reset();
+        updateCameraButtonText();
         canvas.requestFocusInWindow();
-
-        // TODO (cvičení 10): Obnovte výchozí kameru a projekci.
 
         render();
     }

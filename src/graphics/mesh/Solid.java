@@ -17,8 +17,8 @@ public abstract class Solid {
         if (vertexBuffer == null || indexBuffer == null) {
             throw new IllegalArgumentException("Solid buffers must not be null");
         }
-        if (indexBuffer.size() % 3 != 0) {
-            throw new IllegalArgumentException("Triangle index count must be divisible by three");
+        if (indexBuffer.size() % 2 != 0) {
+            throw new IllegalArgumentException("Edge index count must be divisible by two");
         }
 
         for (int i = 0; i < indexBuffer.size(); i++) {
