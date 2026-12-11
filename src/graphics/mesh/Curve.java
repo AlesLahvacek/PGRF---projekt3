@@ -8,10 +8,10 @@ import transforms.Point3D;
 
 public class Curve extends Solid {
 
-    private static final int SEGMENTS = 16;
+    private static final int SEGMENTS = 30;
 
     protected Curve(Cubic cubic) {
-        super(new VertexBuffer(getVertices(cubic)), 
+        super(new VertexBuffer(getVertices(cubic)),
         new IndexBuffer(getIndices()));
     }
 

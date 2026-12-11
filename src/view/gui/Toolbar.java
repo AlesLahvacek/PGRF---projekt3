@@ -11,11 +11,12 @@ import java.util.Map;
 
 import javax.swing.BorderFactory;
 import javax.swing.BoxLayout;
+import javax.swing.ButtonGroup;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JPopupMenu;
 
-import view.gui.icons.ShapesIcon;
+import view.gui.icons.CurveIcon;
 
 public final class Toolbar extends JPanel {
 
@@ -23,12 +24,13 @@ public final class Toolbar extends JPanel {
     private static final Color BACKGROUND = new Color(0x25282C);
 
     private final Button resetButton;
-    private final Button shapesButton;
+    private final Button curveButton;
     private final Button cameraButton;
     private final CheckBox axesCheckBox;
-    private final JPopupMenu shapesPopup;
-    private final JPanel shapeOptionsPanel = new JPanel();
-    private final Map<String, CheckBox> shapeOptions = new LinkedHashMap<>();
+    private final JPopupMenu curvePopup;
+    private final JPanel curveOptionsPanel = new JPanel();
+    private final ButtonGroup curveButtonGroup = new ButtonGroup();
+    private final Map<String, RadioButton> curveOptions = new LinkedHashMap<>();
 
     /* -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=- Constructors -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-= */
 
@@ -45,16 +47,16 @@ public final class Toolbar extends JPanel {
         JPanel controls = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
         controls.setOpaque(false);
 
-        shapesButton = new Button("Tvary  ▾", false);
-        shapesButton.setOutlineVisible(false);
-        shapesButton.setIcon(new ShapesIcon());
-        shapesButton.setIconTextGap(7);
-        shapesButton.setToolTipText("Vyberte žádný, jeden nebo více tvarů");
-        JPanel shapesControl = new JPanel(new BorderLayout());
-        shapesControl.setOpaque(false);
-        shapesControl.setBorder(BorderFactory.createEmptyBorder(0, 2, 0, 6));
-        shapesControl.add(shapesButton, BorderLayout.CENTER);
-        controls.add(shapesControl);
+        curveButton = new Button("Křivka  ▾", false);
+        curveButton.setOutlineVisible(false);
+        curveButton.setIcon(new CurveIcon());
+        curveButton.setIconTextGap(7);
+        curveButton.setToolTipText("Vyberte algoritmus křivky");
+        JPanel curveControl = new JPanel(new BorderLayout());
+        curveControl.setOpaque(false);
+        curveControl.setBorder(BorderFactory.createEmptyBorder(0, 2, 0, 6));
+        curveControl.add(curveButton, BorderLayout.CENTER);
+        controls.add(curveControl);
 
         cameraButton = new Button("Perspektivní projekce", false);
         cameraButton.setToolTipText("Nastavení projekce");
@@ -72,12 +74,12 @@ public final class Toolbar extends JPanel {
         actions.add(resetButton);
         add(actions, BorderLayout.EAST);
 
-        shapesPopup = createShapesPopup();
+        curvePopup = createCurvePopup();
     }
 
     /* -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=- */
 
-    private JPopupMenu createShapesPopup() {
+    private JPopupMenu createCurvePopup() {
         JPopupMenu popup = new JPopupMenu();
         popup.setOpaque(true);
         popup.setBackground(BACKGROUND);
@@ -90,30 +92,38 @@ public final class Toolbar extends JPanel {
             BorderFactory.createEmptyBorder(12, 14, 12, 14)
         ));
 
-        JLabel title = new JLabel("Zobrazované tvary");
+        JLabel title = new JLabel("Algoritmus křivky");
         title.setForeground(Color.WHITE);
         title.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 13));
         contents.add(title, BorderLayout.NORTH);
-        shapeOptionsPanel.setOpaque(false);
-        shapeOptionsPanel.setLayout(new BoxLayout(shapeOptionsPanel, BoxLayout.Y_AXIS));
-        contents.add(shapeOptionsPanel, BorderLayout.CENTER);
+        curveOptionsPanel.setOpaque(false);
+        curveOptionsPanel.setLayout(new BoxLayout(curveOptionsPanel, BoxLayout.Y_AXIS));
+        contents.add(curveOptionsPanel, BorderLayout.CENTER);
         popup.add(contents);
         return popup;
     }
 
     /* -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-= Setters -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-= */
 
-    public void registerShapeOption(String shapeName) {
-        CheckBox option = new CheckBox(shapeName);
-        shapeOptions.put(shapeName, option);
-        shapeOptionsPanel.add(option);
-        shapeOptionsPanel.revalidate();
+    public void registerCurveOption(String optionName) {
+        RadioButton option = new RadioButton(optionName);
+        curveButtonGroup.add(option);
+        curveOptions.put(optionName, option);
+        curveOptionsPanel.add(option);
+        curveOptionsPanel.revalidate();
+    }
+
+    public void setSelectedCurveOption(String optionName) {
+        RadioButton option = curveOptions.get(optionName);
+        if (option != null) {
+            option.setSelected(true);
+        }
     }
 
     /* -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-= Getters -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-= */
 
-    public Button getShapesButton() {
-        return shapesButton;
+    public Button getCurveButton() {
+        return curveButton;
     }
 
     public Button getCameraButton() {
@@ -128,8 +138,8 @@ public final class Toolbar extends JPanel {
         return axesCheckBox;
     }
 
-    public JPopupMenu getShapesPopup() {
-        return shapesPopup;
+    public JPopupMenu getCurvePopup() {
+        return curvePopup;
     }
 
     @Override
@@ -139,8 +149,8 @@ public final class Toolbar extends JPanel {
         return preferredSize;
     }
 
-    public Map<String, CheckBox> getShapeOptions() {
-        return Collections.unmodifiableMap(shapeOptions);
+    public Map<String, RadioButton> getCurveOptions() {
+        return Collections.unmodifiableMap(curveOptions);
     }
 
 }

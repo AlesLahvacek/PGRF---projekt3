@@ -1,7 +1,7 @@
 package controller;
 
 import view.Canvas;
-import view.gui.CheckBox;
+import view.gui.RadioButton;
 import view.gui.Toolbar;
 
 import java.awt.Color;
@@ -12,12 +12,14 @@ import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Supplier;
 
 import javax.swing.AbstractAction;
 import javax.swing.SwingUtilities;
 import javax.swing.event.PopupMenuEvent;
 import javax.swing.event.PopupMenuListener;
 
+import graphics.mesh.Axis;
 import graphics.mesh.Cone;
 import graphics.mesh.Cube;
 import graphics.mesh.Curve;
@@ -61,7 +63,29 @@ import static javax.swing.KeyStroke.getKeyStroke;
 
 public class Controller {
 
-    private static final List<String> SHAPE_NAMES = List.of("Tvar A", "Tvar B", "Tvar C", "Kubika");
+    private enum CurveAlgorithm {
+        BEZIER("Bézier", Curve::bezier),
+        COONS("Coons", Curve::coons),
+        FERGUSON("Ferguson", Curve::ferguson);
+
+        private final String label;
+        private final Supplier<Curve> factory;
+
+        CurveAlgorithm(String label, Supplier<Curve> factory) {
+            this.label = label;
+            this.factory = factory;
+        }
+
+        private String getLabel() {
+            return label;
+        }
+
+        private Curve create() {
+            return factory.get();
+        }
+    }
+
+    private static final CurveAlgorithm DEFAULT_CURVE_ALGORITHM = CurveAlgorithm.COONS;
     private static final Color DEFAULT_COLOR = Color.BLUE;
     private static final Color SELECTED_COLOR = Color.YELLOW;
     private static final double EDGE_PICK_TOLERANCE = 12.0;
@@ -76,6 +100,7 @@ public class Controller {
     private final Toolbar toolbar;
 
     private final List<Solid> solids;
+    private final List<Axis> axes;
     private final Viewport viewport;
     private final MeshRenderer meshRenderer;
     private final CameraController cameraController;
@@ -84,7 +109,8 @@ public class Controller {
     private int lastMouseX;
     private int lastMouseY;
     private boolean draggingSelectedSolid;
-    private final Solid coons;
+    private CurveAlgorithm activeCurveAlgorithm;
+    private Solid curve;
 
     /* -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=- Constructors -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-= */
 
@@ -99,19 +125,21 @@ public class Controller {
         this.solids.add(new Cone());
         this.solids.add(new Pyramid());
         this.solids.add(new Torus());
+        this.axes = Axis.createAxes();
 
         this.viewport = new Viewport(canvas.getWidth(), canvas.getHeight());
         this.meshRenderer = new WireframeMeshRenderer(new GraphicsLineRasterizer(canvas.getRaster()));
         this.cameraController = new CameraController(canvas, this::render, NEAR_CLIP, FAR_CLIP);
-        this.coons = Curve.coons();
+        this.activeCurveAlgorithm = DEFAULT_CURVE_ALGORITHM;
+        this.curve = this.activeCurveAlgorithm.create();
     }
 
     /* -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=- Initialization -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-= */
 
     public void init() {
-        registerShapeOptions();
+        registerCurveOptions();
         registerToolbarActions();
-        registerShapesPopupListener();
+        registerCurvePopupListener();
         registerInputListeners();
         registerResetShortcut();
         render();
@@ -119,21 +147,23 @@ public class Controller {
 
     /* -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=- Actions -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=- */
 
-    private void showShapesMenu() {
-        toolbar.getShapesPopup().show(
-                toolbar.getShapesButton(), 0,
-                toolbar.getShapesButton().getHeight()
+    private void showCurveMenu() {
+        toolbar.getCurvePopup().show(
+                toolbar.getCurveButton(), 0,
+                toolbar.getCurveButton().getHeight()
         );
     }
 
-    private void restoreToolbarFocus() {
-        SwingUtilities.invokeLater(toolbar::requestFocusInWindow);
+    private void restoreCanvasFocus() {
+        SwingUtilities.invokeLater(canvas::requestFocusInWindow);
     }
 
-    private void registerShapeOptions() {
-        for (String name : SHAPE_NAMES) {
-            toolbar.registerShapeOption(name);
+    private void registerCurveOptions() {
+        for (CurveAlgorithm algorithm : CurveAlgorithm.values()) {
+            toolbar.registerCurveOption(algorithm.getLabel());
         }
+        toolbar.setSelectedCurveOption(activeCurveAlgorithm.getLabel());
+        updateCurveButtonText();
     }
 
     private void registerResetShortcut() {
@@ -149,7 +179,7 @@ public class Controller {
 
     private void registerToolbarActions() {
         toolbar.getResetButton().addActionListener(_ -> resetScene());
-        toolbar.getShapesButton().addActionListener(_ -> showShapesMenu());
+        toolbar.getCurveButton().addActionListener(_ -> showCurveMenu());
         toolbar.getCameraButton().addActionListener(_ -> {
             cameraController.toggleProjection();
             updateCameraButtonText();
@@ -157,18 +187,33 @@ public class Controller {
             render();
         });
 
-        toolbar.getAxesCheckBox().addActionListener(e -> {
-            // TODO (cvičení 10): Podle stavu checkboxu zapínejte nebo vypínejte zobrazení souřadnicových os.
-            // TODO (cvičení 10): Osy vykreslujte v barvách X (červená), Y (zelená) a Z (modrá).
+        toolbar.getAxesCheckBox().addActionListener(_ -> {
+            canvas.requestFocusInWindow();
             render();
         });
 
-        for (CheckBox option : toolbar.getShapeOptions().values()) {
-            option.addActionListener(e -> {
-                // TODO (cvičení 10): Podle stavu checkboxu zobrazte nebo skryjte odpovídající těleso či kubiku.
-                render();
-            });
+        for (CurveAlgorithm algorithm : CurveAlgorithm.values()) {
+            RadioButton option = toolbar.getCurveOptions().get(algorithm.getLabel());
+            if (option != null) {
+                option.addActionListener(_ -> {
+                    selectCurveAlgorithm(algorithm);
+                    render();
+                });
+            }
         }
+    }
+
+    private void selectCurveAlgorithm(CurveAlgorithm algorithm) {
+        Mat4 previousModel = curve.getModel();
+        activeCurveAlgorithm = algorithm;
+        curve = algorithm.create();
+        curve.setModel(previousModel);
+        toolbar.setSelectedCurveOption(algorithm.getLabel());
+        updateCurveButtonText();
+    }
+
+    private void updateCurveButtonText() {
+        toolbar.getCurveButton().setText("Křivka: " + activeCurveAlgorithm.getLabel() + "  ▾");
     }
 
     private void updateCameraButtonText() {
@@ -375,11 +420,11 @@ public class Controller {
         return Math.hypot(px - projX, py - projY);
     }
 
-    private void registerShapesPopupListener() {
-        toolbar.getShapesPopup().addPopupMenuListener(new PopupMenuListener() {
+    private void registerCurvePopupListener() {
+        toolbar.getCurvePopup().addPopupMenuListener(new PopupMenuListener() {
             @Override
             public void popupMenuCanceled(PopupMenuEvent e) {
-                restoreToolbarFocus();
+                restoreCanvasFocus();
             }
 
             @Override
@@ -389,7 +434,7 @@ public class Controller {
 
             @Override
             public void popupMenuWillBecomeInvisible(PopupMenuEvent e) {
-                restoreToolbarFocus();
+                restoreCanvasFocus();
             }
         });
     }
@@ -401,6 +446,14 @@ public class Controller {
         Camera camera = cameraController.getCamera();
         Mat4 projection = cameraController.getProjection();
 
+        if (toolbar.getAxesCheckBox().isSelected()) {
+            // Render Z, Y, X so the foreshortened X axis stays visible over Z in the default camera view
+            for (int i = axes.size() - 1; i >= 0; i--) {
+                Axis axis = axes.get(i);
+                meshRenderer.renderTransformed(axis, viewport, camera, projection, axis.getColor());
+            }
+        }
+
         for (Solid solid : solids) {
             if (solid != selectedSolid) {
                 meshRenderer.renderTransformed(solid, viewport, camera, projection, DEFAULT_COLOR);
@@ -410,13 +463,10 @@ public class Controller {
             meshRenderer.renderTransformed(selectedSolid, viewport, camera, projection, SELECTED_COLOR);
         }
 
-        meshRenderer.renderTransformed(coons, viewport, camera, projection, Color.WHITE);
+        meshRenderer.renderTransformed(curve, viewport, camera, projection, Color.WHITE);
 
         // TODO (cvičení 10): Rozšiřte scénu alespoň o tři různá tělesa z každé skupiny a respektujte jejich viditelnost.
-        // TODO (cvičení 10): Podle stavu checkboxu vykreslete osy X (červená), Y (zelená) a Z (modrá).
 
-        // TODO (cvičení 11): Vytvořte Fergusonovu, Bézierovu a Coonsovu kubiku pomocí třídy Cubic a čtyř řídicích bodů.
-        // TODO (cvičení 11): Vzorkujte křivky pomocí compute(t) a sousední body propojte úsečkami.
         // TODO (cvičení 11): Vytvořte bikubickou plochu ze 16 řídicích bodů a vykreslete její síť pomocí compute(u, v).
 
         // BONUS (cvičení 10): Zobrazte ve středu vybraného tělesa gizmo pro jeho posouvání, otáčení a změnu měřítka.
@@ -425,11 +475,13 @@ public class Controller {
     }
 
     private void resetScene() {
-        toolbar.getShapeOptions().values().forEach(option -> option.setSelected(false));
         toolbar.getAxesCheckBox().setSelected(false);
 
         solids.forEach(Solid::resetModel);
-        coons.resetModel();
+        activeCurveAlgorithm = DEFAULT_CURVE_ALGORITHM;
+        curve = activeCurveAlgorithm.create();
+        toolbar.setSelectedCurveOption(activeCurveAlgorithm.getLabel());
+        updateCurveButtonText();
         selectedSolid = null;
         draggingSelectedSolid = false;
         cameraController.reset();
