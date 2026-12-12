@@ -524,7 +524,6 @@ public class Controller {
         Mat4 projection = cameraController.getProjection();
 
         if (toolbar.getAxesCheckBox().isSelected()) {
-            // Render Z, Y, X so the foreshortened X axis stays visible over Z in the default camera view
             for (int i = axes.size() - 1; i >= 0; i--) {
                 Axis axis = axes.get(i);
                 meshRenderer.renderTransformed(axis, viewport, camera, projection, axis.getColor());
@@ -541,12 +540,6 @@ public class Controller {
         }
 
         curveController.render(meshRenderer, canvas.getRaster(), solids, camera, projection);
-
-        // TODO (cvičení 10): Rozšiřte scénu alespoň o tři různá tělesa z každé skupiny a respektujte jejich viditelnost.
-
-        // TODO (cvičení 11): Vytvořte bikubickou plochu ze 16 řídicích bodů a vykreslete její síť pomocí compute(u, v).
-
-        // BONUS (cvičení 10): Zobrazte ve středu vybraného tělesa gizmo pro jeho posouvání, otáčení a změnu měřítka.
 
         canvas.repaint();
     }

@@ -16,7 +16,7 @@ public final class Torus extends Solid {
     private static final double CENTER_Y = 0.36;
     private static final double CENTER_Z = 0.62;
 
-    // Mírný náklon vůči rovině YZ, aby byl zepředu dobře patrný 3D tvar prstence i otvor uprostřed.
+    // Slight tilt toward YZ plane so torus is nicely visible on scene start
     private static final double TILT_Y = Math.toRadians(28);
     private static final double TILT_Z = Math.toRadians(15);
 
@@ -40,16 +40,16 @@ public final class Torus extends Solid {
                 double v = 2.0 * Math.PI * j / MINOR_SEGMENTS;
                 double ringRadius = MAJOR_RADIUS + MINOR_RADIUS * Math.cos(v);
 
-                // Základní prstenec v rovině YZ (čelem ke kameře dívající se podél +X)
+                // Basic ring on YZ plane
                 double x = MINOR_RADIUS * Math.sin(v);
                 double y = ringRadius * cosU;
                 double z = ringRadius * sinU;
 
-                // Náklon kolem osy Y
+                // Tilt around Y axis
                 double xRotY = x * cosY + z * sinY;
                 double zRotY = -x * sinY + z * cosY;
 
-                // Mírné pootočení kolem osy Z
+                // Slight tilt around Z axis
                 double xRot = xRotY * cosZ - y * sinZ;
                 double yRot = xRotY * sinZ + y * cosZ;
 
