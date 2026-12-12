@@ -6,20 +6,19 @@ import transforms.Point3D;
 
 public final class Torus extends Solid {
 
-    // Alespoň jeden z počtů segmentů musí být dělitelný 3, aby počet indexů (4 * MAJOR * MINOR) splnil kontrolu v Solid.
     private static final int MAJOR_SEGMENTS = 18;
     private static final int MINOR_SEGMENTS = 12;
 
     private static final double MAJOR_RADIUS = 0.19;
     private static final double MINOR_RADIUS = 0.075;
 
-    private static final double CENTER_X = -0.36;
-    private static final double CENTER_Y = 0.70;
-    private static final double CENTER_Z = 0.25;
+    private static final double CENTER_X = 0.0;
+    private static final double CENTER_Y = 0.36;
+    private static final double CENTER_Z = 0.62;
 
-    // Náklon kolem osy X (a mírně Y), aby byl při rovnoběžném průmětu vidět 3D tvar prstence i otvor uprostřed.
-    private static final double TILT_X = Math.toRadians(52);
-    private static final double TILT_Y = Math.toRadians(12);
+    // Mírný náklon vůči rovině YZ, aby byl zepředu dobře patrný 3D tvar prstence i otvor uprostřed.
+    private static final double TILT_Y = Math.toRadians(28);
+    private static final double TILT_Z = Math.toRadians(15);
 
     public Torus() {
         super(createVertexBuffer(), createIndexBuffer());
@@ -27,10 +26,10 @@ public final class Torus extends Solid {
 
     private static VertexBuffer createVertexBuffer() {
         Point3D[] vertices = new Point3D[MAJOR_SEGMENTS * MINOR_SEGMENTS];
-        double cosX = Math.cos(TILT_X);
-        double sinX = Math.sin(TILT_X);
         double cosY = Math.cos(TILT_Y);
         double sinY = Math.sin(TILT_Y);
+        double cosZ = Math.cos(TILT_Z);
+        double sinZ = Math.sin(TILT_Z);
 
         for (int i = 0; i < MAJOR_SEGMENTS; i++) {
             double u = 2.0 * Math.PI * i / MAJOR_SEGMENTS;
@@ -41,22 +40,23 @@ public final class Torus extends Solid {
                 double v = 2.0 * Math.PI * j / MINOR_SEGMENTS;
                 double ringRadius = MAJOR_RADIUS + MINOR_RADIUS * Math.cos(v);
 
-                double x = ringRadius * cosU;
-                double y = ringRadius * sinU;
-                double z = MINOR_RADIUS * Math.sin(v);
+                // Základní prstenec v rovině YZ (čelem ke kameře dívající se podél +X)
+                double x = MINOR_RADIUS * Math.sin(v);
+                double y = ringRadius * cosU;
+                double z = ringRadius * sinU;
 
-                // Otočení kolem osy X
-                double yRotX = y * cosX - z * sinX;
-                double zRotX = y * sinX + z * cosX;
+                // Náklon kolem osy Y
+                double xRotY = x * cosY + z * sinY;
+                double zRotY = -x * sinY + z * cosY;
 
-                // Mírné otočení kolem osy Y
-                double xRot = x * cosY + zRotX * sinY;
-                double zRot = -x * sinY + zRotX * cosY;
+                // Mírné pootočení kolem osy Z
+                double xRot = xRotY * cosZ - y * sinZ;
+                double yRot = xRotY * sinZ + y * cosZ;
 
                 vertices[i * MINOR_SEGMENTS + j] = new Point3D(
                         CENTER_X + xRot,
-                        CENTER_Y + yRotX,
-                        CENTER_Z + zRot
+                        CENTER_Y + yRot,
+                        CENTER_Z + zRotY
                 );
             }
         }
@@ -76,11 +76,9 @@ public final class Torus extends Solid {
                 int alongRing = nextI * MINOR_SEGMENTS + j;
                 int aroundTube = i * MINOR_SEGMENTS + nextJ;
 
-                // Hrana podél hlavního prstence
                 indices[offset++] = current;
                 indices[offset++] = alongRing;
 
-                // Hrana okolo průřezu trubky
                 indices[offset++] = current;
                 indices[offset++] = aroundTube;
             }

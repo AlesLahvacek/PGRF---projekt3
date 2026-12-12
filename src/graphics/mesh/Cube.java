@@ -6,17 +6,19 @@ import transforms.Point3D;
 
 public final class Cube extends Solid {
 
+    private static final double HALF = 0.25;
+
     public Cube() {
         super(
             new VertexBuffer(
-                new Point3D(-0.34, -0.45, 0.0),
-                new Point3D( 0.11, -0.45, 0.0),
-                new Point3D( 0.11,  0.15, 0.0),
-                new Point3D(-0.34,  0.15, 0.0),
-                new Point3D(-0.11, -0.15, 0.5),
-                new Point3D( 0.34, -0.15, 0.5),
-                new Point3D( 0.34,  0.45, 0.5),
-                new Point3D(-0.11,  0.45, 0.5)
+                new Point3D(-HALF, -HALF, -HALF),
+                new Point3D( HALF, -HALF, -HALF),
+                new Point3D( HALF,  HALF, -HALF),
+                new Point3D(-HALF,  HALF, -HALF),
+                new Point3D(-HALF, -HALF,  HALF),
+                new Point3D( HALF, -HALF,  HALF),
+                new Point3D( HALF,  HALF,  HALF),
+                new Point3D(-HALF,  HALF,  HALF)
             ),
             new IndexBuffer(
                 0, 1,
