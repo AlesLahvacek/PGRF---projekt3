@@ -25,6 +25,7 @@ public final class Toolbar extends JPanel {
 
     private final Button resetButton;
     private final Button curveButton;
+    private final Button createCurveButton;
     private final Button cameraButton;
     private final CheckBox axesCheckBox;
     private final JPopupMenu curvePopup;
@@ -57,6 +58,10 @@ public final class Toolbar extends JPanel {
         curveControl.setBorder(BorderFactory.createEmptyBorder(0, 2, 0, 6));
         curveControl.add(curveButton, BorderLayout.CENTER);
         controls.add(curveControl);
+
+        createCurveButton = new Button("Nová křivka", false);
+        createCurveButton.setToolTipText("Vyberte 2 koncové vrcholy tělesa a 2 body pro křivení");
+        controls.add(createCurveButton);
 
         cameraButton = new Button("Perspektivní projekce", false);
         cameraButton.setToolTipText("Nastavení projekce");
@@ -124,6 +129,10 @@ public final class Toolbar extends JPanel {
 
     public Button getCurveButton() {
         return curveButton;
+    }
+
+    public Button getCreateCurveButton() {
+        return createCurveButton;
     }
 
     public Button getCameraButton() {
